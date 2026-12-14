@@ -1,122 +1,119 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState } from 'react';
+
+import './App.css'; // 2. Added CSS import (adjust filename if yours is named differently)
+
+const API_URL = 'http://localhost:5000';
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [view, setView] = useState('login'); // 'login', 'register', or 'home'
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loggedInUser, setLoggedInUser] = useState('');
+  const [message, setMessage] = useState('');
+  
 
+    const handleRegister = async (e) => {
+    e.preventDefault();
+    setMessage('');
+    try {
+      const res = await fetch(`${API_URL}/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Registration failed');
+
+      setMessage(data.message);
+      setView('login');
+      setPassword('');
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setMessage('');
+    try {
+      const res = await fetch(`${API_URL}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Login failed');
+
+      setLoggedInUser(data.username);
+      setView('home');
+      setUsername('');
+      setPassword('');
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
+
+
+  const handleLogout = () => {
+    setLoggedInUser('');
+    setView('login');
+    setMessage('Logged out successfully.');
+  };
+
+  // --- HOME PAGE ---
+  if (view === 'home') {
+    return (
+      <div className='container'>
+        <h1>Welcome, {loggedInUser}!</h1>
+        <p>You have successfully logged into the application.</p>
+        <button onClick={handleLogout} className='button'>Logout</button>
+      </div>
+    );
+  }
+
+  // --- LOGIN & REGISTER PAGES ---
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
+    <div className='container'>
+      <h2>{view === 'login' ? 'Login' : 'Register'}</h2>
+      {message && <p style={{ color: 'blue' }}>{message}</p>}
+
+      <form onSubmit={view === 'login' ? handleLogin : handleRegister} className='form'>
+        <input
+          type="text"
+          placeholder="Username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          required
+          className='input'
+        />
+        <input
+          type="password"
+          placeholder="Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          className='input'
+        />
+        <button type="submit" className='button'>
+          {view === 'login' ? 'Login' : 'Register'}
+        </button>
+      </form>
+
+      <p>
+        {view === 'login' ? "Don't have an account? " : 'Already have an account? '}
         <button
           type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+          onClick={() => {
+            setView(view === 'login' ? 'register' : 'login');
+            setMessage('');
+          }}
+          className='linkButton'
         >
-          Count is {count}
+          {view === 'login' ? 'Register here' : 'Login here'}
         </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      </p>
+    </div>
+  );
 }
 
-export default App
+export default App;

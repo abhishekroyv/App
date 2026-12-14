@@ -1,70 +1,99 @@
-from flask import Flask, request, jsonify
+import os
+
+import MySQLdb
+import MySQLdb.cursors
+from flask import Flask, jsonify, request
 from flask_cors import CORS
-from flask_mysqldb import MySQL
-import config
+from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
 CORS(app)
 
-app.config['MYSQL_HOST'] = config.MYSQL_HOST
-app.config['MYSQL_USER'] = config.MYSQL_USER
-app.config['MYSQL_PASSWORD'] = config.MYSQL_PASSWORD
-app.config['MYSQL_DB'] = config.MYSQL_DB
 
-mysql = MySQL(app)
+def get_db_connection():
+    return MySQLdb.connect(
+        host=os.getenv("MYSQL_HOST", "127.0.0.1"),
+        port=int(os.getenv("MYSQL_PORT", "3306")),
+        user=os.getenv("MYSQL_USER", "root"),
+        password=os.getenv("MYSQL_PASSWORD", "1234"),
+        database=os.getenv("MYSQL_DATABASE", "app"),
+    )
 
-# Register
+
 @app.route('/register', methods=['POST'])
 def register():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON request body is required"}), 400
 
-    data = request.get_json()
+    username = data.get('username')
+    password = data.get('password')
 
-    username = data['username']
-    password = data['password']
+    if not username or not password:
+        return jsonify({"error": "Username and password are required"}), 400
 
-    cur = mysql.connection.cursor()
+    hashed_password = generate_password_hash(password)
+    conn = None
+    cursor = None
 
-    cur.execute(
-        "INSERT INTO users(username,password) VALUES(%s,%s)",
-        (username,password)
-    )
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "INSERT INTO users (username, password) VALUES (%s, %s)",
+            (username, hashed_password)
+        )
+        conn.commit()
+        return jsonify({"message": "User registered successfully!"}), 201
+    except MySQLdb.IntegrityError:
+        return jsonify({"error": "Username already exists"}), 409
+    except MySQLdb.Error:
+        app.logger.exception("Database error while registering user")
+        return jsonify({"error": "Unable to register user"}), 500
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if conn is not None:
+            conn.close()
 
-    mysql.connection.commit()
-    cur.close()
 
-    return jsonify({"message":"User Registered"})
-
-
-# Login
 @app.route('/login', methods=['POST'])
 def login():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON request body is required"}), 400
 
-    data = request.get_json()
+    username = data.get('username')
+    password = data.get('password')
 
-    username = data['username']
-    password = data['password']
+    if not username or not password:
+        return jsonify({"error": "Username and password are required"}), 400
 
-    cur = mysql.connection.cursor()
+    conn = None
+    cursor = None
 
-    cur.execute(
-        "SELECT * FROM users WHERE username=%s AND password=%s",
-        (username,password)
-    )
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(MySQLdb.cursors.DictCursor)
+        cursor.execute("SELECT * FROM users WHERE username = %s", (username,))
+        user = cursor.fetchone()
 
-    user = cur.fetchone()
+        if user and check_password_hash(user['password'], password):
+            return jsonify({"message": "Login successful", "username": user['username']}), 200
 
-    cur.close()
-
-    if user:
-        return jsonify({
-            "success":True,
-            "username":username
-        })
-
-    return jsonify({
-        "success":False
-    })
+        return jsonify({"error": "Invalid username or password"}), 401
+    except MySQLdb.Error:
+        app.logger.exception("Database error while logging in")
+        return jsonify({"error": "Unable to log in"}), 500
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if conn is not None:
+            conn.close()
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(
+        debug=os.getenv("FLASK_DEBUG", "false").lower() == "true",
+        port=int(os.getenv("PORT", "5000")),
+    )
